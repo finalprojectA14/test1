@@ -1,0 +1,109 @@
+import api, { request, ServiceError } from './api';
+import { mockDb } from './mockDb';
+import { uid } from '../utils/helpers';
+
+const activeProjectId = (teamId) => mockDb.where('projects', (p) => p.teamId === teamId && p.status !== 'Completed')[0]?.id;
+
+export const teamService = {
+  list() {
+    return request({ api: () => api.get('/teams'), mock: () => mockDb.all('teams') });
+  },
+
+  create(values, actorId) {
+    return request({
+      api: () => api.post('/teams', values),
+      mock: () => {
+        const team = mockDb.insert('teams', {
+          id: uid('t'),
+          name: values.name.trim(),
+          description: values.description?.trim() || '',
+          leaderId: actorId,
+          facultyId: values.facultyId,
+          members: [{ userId: actorId, role: 'Team Leader', joinedAt: new Date().toISOString() }],
+          createdAt: new Date().toISOString(),
+        });
+        mockDb.logActivity({ userId: actorId, type: 'team', message: `created team “${team.name}”` });
+        mockDb.notify({ userId: values.facultyId, title: 'New team assigned', message: `You are now the guide for ${team.name}.`, type: 'info', link: `teams/${team.id}` });
+        return team;
+      },
+    });
+  },
+
+  update(id, values, actorId) {
+    return request({
+      api: () => api.put(`/teams/${id}`, values),
+      mock: () => {
+        const team = mockDb.update('teams', id, values);
+        mockDb.logActivity({ userId: actorId, projectId: activeProjectId(id), type: 'team', message: `updated team “${team.name}”` });
+        return team;
+      },
+    });
+  },
+
+  /** Add an existing student (values.userId) or invite a new one (values.name + values.email). */
+  addMember(teamId, values, actorId) {
+    return request({
+      api: () => api.post(`/teams/${teamId}/members`, values),
+      mock: () => {
+        let userId = values.userId;
+        if (values.mode === 'new') {
+          const user = mockDb.insert('users', {
+            id: uid('u'),
+            name: values.name.trim(),
+            email: values.email.trim().toLowerCase(),
+            password: 'demo123',
+            role: 'student',
+            department: values.department?.trim() || '',
+            rollNo: '',
+            phone: '',
+            bio: '',
+            skills: [],
+            joinedAt: new Date().toISOString(),
+          });
+          userId = user.id;
+        }
+        const team = mockDb.find('teams', teamId);
+        if (team.members.some((m) => m.userId === userId)) throw new ServiceError('This student is already in the team.', 409);
+        mockDb.mutate('teams', teamId, (t) => t.members.push({ userId, role: values.role, joinedAt: new Date().toISOString() }));
+        const user = mockDb.find('users', userId);
+        mockDb.logActivity({ userId: actorId, projectId: activeProjectId(teamId), type: 'team', message: `added ${user.name} to ${team.name} as ${values.role}` });
+        mockDb.notify({ userId, title: 'Added to a team', message: `You joined ${team.name} as ${values.role}.`, type: 'info', link: 'dashboard' });
+        return mockDb.find('teams', teamId);
+      },
+    });
+  },
+
+  removeMember(teamId, userId, actorId) {
+    return request({
+      api: () => api.delete(`/teams/${teamId}/members/${userId}`),
+      mock: () => {
+        const team = mockDb.find('teams', teamId);
+        if (team.leaderId === userId) throw new ServiceError('The team leader cannot be removed.', 400);
+        mockDb.mutate('teams', teamId, (t) => {
+          t.members = t.members.filter((m) => m.userId !== userId);
+        });
+        const user = mockDb.find('users', userId);
+        mockDb.logActivity({ userId: actorId, projectId: activeProjectId(teamId), type: 'team', message: `removed ${user?.name} from ${team.name}` });
+        mockDb.notify({ userId, title: 'Removed from team', message: `You are no longer a member of ${team.name}.`, type: 'info' });
+        return mockDb.find('teams', teamId);
+      },
+    });
+  },
+
+  updateMemberRole(teamId, userId, role, actorId) {
+    return request({
+      api: () => api.patch(`/teams/${teamId}/members/${userId}`, { role }),
+      mock: () => {
+        mockDb.mutate('teams', teamId, (t) => {
+          const m = t.members.find((x) => x.userId === userId);
+          if (m) m.role = role;
+        });
+        const user = mockDb.find('users', userId);
+        const team = mockDb.find('teams', teamId);
+        mockDb.logActivity({ userId: actorId, projectId: activeProjectId(teamId), type: 'team', message: `changed ${user?.name}’s role to ${role}` });
+        mockDb.notify({ userId, title: 'Role updated', message: `Your role in ${team.name} is now ${role}.`, type: 'info' });
+        return team;
+      },
+    });
+  },
+};
