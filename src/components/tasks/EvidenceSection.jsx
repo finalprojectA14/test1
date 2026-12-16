@@ -7,7 +7,7 @@ import { Modal } from '../common/Modal';
 import { Field } from '../common/Field';
 import { ReviewBadge } from '../common/Badges';
 
-const fileIcon = (type = '', name = '') => {
+export const fileIcon = (type = '', name = '') => {
   if (type.startsWith('image/')) return 'bi-file-earmark-image';
   if (type.startsWith('video/')) return 'bi-file-earmark-play';
   if (type.includes('pdf')) return 'bi-file-earmark-pdf';
