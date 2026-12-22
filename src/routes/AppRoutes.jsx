@@ -45,6 +45,7 @@ const FinalSummary = lazy(() => import('../pages/faculty/FinalSummary'));
 const ReviewsList = lazy(() => import('../pages/reviews/ReviewsList'));
 const ReviewDetails = lazy(() => import('../pages/reviews/ReviewDetails'));
 const ReviewEditor = lazy(() => import('../pages/reviews/ReviewEditor'));
+const RequestReview = lazy(() => import('../pages/reviews/RequestReview'));
 const Suggestions = lazy(() => import('../pages/suggestions/Suggestions'));
 // Coordinator
 const CoordinatorDashboard = lazy(() => import('../pages/coordinator/CoordinatorDashboard'));
@@ -61,13 +62,17 @@ const sharedAccountRoutes = (
   </>
 );
 
-/** Review list + details for everyone; add/edit only where `editable` (the pages also check per project). */
-const reviewRoutes = (editable) => (
+/**
+ * Review list + details for everyone. Only the team leader requests a review date (`request`);
+ * only the coordinator schedules and edits review meetings (`schedule`). The pages also check per project.
+ */
+const reviewRoutes = ({ request = false, schedule = false } = {}) => (
   <>
     <Route path="reviews" element={<ReviewsList />} />
-    {editable && <Route path="reviews/new" element={<ReviewEditor />} />}
+    {request && <Route path="reviews/request" element={<RequestReview />} />}
+    {schedule && <Route path="reviews/new" element={<ReviewEditor />} />}
     <Route path="reviews/:reviewId" element={<ReviewDetails />} />
-    {editable && <Route path="reviews/:reviewId/edit" element={<ReviewEditor />} />}
+    {schedule && <Route path="reviews/:reviewId/edit" element={<ReviewEditor />} />}
     <Route path="suggestions" element={<Suggestions />} />
   </>
 );
@@ -102,7 +107,7 @@ export default function AppRoutes() {
             <Route path="projects/:projectId" element={<ProjectDetails />} />
             <Route path="progress" element={<MyProgress />} />
             <Route path="contribution" element={<MyContribution />} />
-            {reviewRoutes(false)}
+            {reviewRoutes()}
             {sharedAccountRoutes}
             <Route path="*" element={<NotFound />} />
           </Route>
@@ -125,7 +130,7 @@ export default function AppRoutes() {
             <Route path="tasks/:taskId/edit" element={<TaskEditor />} />
             <Route path="progress" element={<ProgressDashboard />} />
             <Route path="contribution" element={<ContributionReport />} />
-            {reviewRoutes(true)}
+            {reviewRoutes({ request: true })}
             {sharedAccountRoutes}
             <Route path="*" element={<NotFound />} />
           </Route>
@@ -147,7 +152,7 @@ export default function AppRoutes() {
             <Route path="completion" element={<ProjectCompletion />} />
             <Route path="final-summary" element={<FinalSummary />} />
             <Route path="final-summary/:projectId" element={<FinalSummary />} />
-            {reviewRoutes(true)}
+            {reviewRoutes()}
             {sharedAccountRoutes}
             <Route path="*" element={<NotFound />} />
           </Route>
@@ -163,7 +168,7 @@ export default function AppRoutes() {
             <Route path="projects/:projectId" element={<ProjectDetails />} />
             <Route path="tasks/:taskId" element={<TaskDetails />} />
             <Route path="people" element={<People />} />
-            {reviewRoutes(true)}
+            {reviewRoutes({ schedule: true })}
             {sharedAccountRoutes}
             <Route path="*" element={<NotFound />} />
           </Route>
@@ -177,7 +182,7 @@ export default function AppRoutes() {
             <Route path="projects" element={<ProjectsList />} />
             <Route path="projects/:projectId" element={<ProjectDetails />} />
             <Route path="tasks/:taskId" element={<TaskDetails />} />
-            {reviewRoutes(false)}
+            {reviewRoutes()}
             {sharedAccountRoutes}
             <Route path="*" element={<NotFound />} />
           </Route>
